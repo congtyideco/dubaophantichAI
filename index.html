@@ -1,0 +1,1463 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ Thống AI Dự Báo Bán Hàng & Đặt Hàng Thông Minh</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/regression@2.0.1/dist/regression.min.js"></script>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --secondary: #3498db;
+            --success: #27ae60;
+            --warning: #f39c12;
+            --danger: #e74c3c;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow-x: hidden;
+        }
+        
+        .main-container {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+            margin: 20px auto;
+            padding: 30px;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+        
+        .card {
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+            margin-bottom: 25px;
+            transition: transform 0.3s ease;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .card-header {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            border-radius: 15px 15px 0 0 !important;
+            padding: 15px 20px;
+            font-weight: 600;
+        }
+        
+        .btn-ai {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            padding: 15px 30px;
+            font-weight: 600;
+            font-size: 1.1em;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-ai:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(231, 76, 60, 0.3);
+            color: white;
+        }
+        
+        .ai-prediction-card {
+            border-left: 4px solid #e74c3c;
+            background: linear-gradient(135deg, #fff, #f8f9fa);
+        }
+        
+        .forecast-badge {
+            font-size: 0.8em;
+            padding: 4px 8px;
+            border-radius: 8px;
+        }
+        
+        .trend-up { color: #27ae60; }
+        .trend-down { color: #e74c3c; }
+        .trend-stable { color: #f39c12; }
+        
+        .stat-card {
+            text-align: center;
+            padding: 15px;
+            border-radius: 10px;
+            color: white;
+            margin-bottom: 10px;
+        }
+        
+        .stat-card.primary { background: linear-gradient(135deg, #3498db, #2980b9); }
+        .stat-card.success { background: linear-gradient(135deg, #27ae60, #219653); }
+        .stat-card.warning { background: linear-gradient(135deg, #f39c12, #e67e22); }
+        .stat-card.danger { background: linear-gradient(135deg, #e74c3c, #c0392b); }
+        
+        .loading-ai {
+            background: linear-gradient(90deg, #f0f0f0, #e0e0e0, #f0f0f0);
+            background-size: 200% 100%;
+            animation: loading 1.5s infinite;
+        }
+        
+        @keyframes loading {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+        
+        .autocomplete-items {
+            position: absolute;
+            border: 1px solid #d4d4d4;
+            border-bottom: none;
+            border-top: none;
+            z-index: 99;
+            top: 100%;
+            left: 0;
+            right: 0;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .autocomplete-items div {
+            padding: 10px;
+            cursor: pointer;
+            background-color: #fff;
+            border-bottom: 1px solid #d4d4d4;
+        }
+        
+        .autocomplete-items div:hover {
+            background-color: #e9e9e9;
+        }
+        
+        .autocomplete-active {
+            background-color: #3498db !important;
+            color: white;
+        }
+        
+        .inventory-scenario-badge {
+            font-size: 0.75em;
+            padding: 3px 8px;
+            border-radius: 6px;
+        }
+        
+        .low-sales-warning {
+            background: linear-gradient(135deg, #fff3cd, #ffeaa7);
+            border-left: 4px solid #f39c12;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 5px 0;
+        }
+        
+        .product-category-tag {
+            font-size: 0.7em;
+            padding: 2px 6px;
+            border-radius: 4px;
+            margin-left: 5px;
+        }
+        
+        /* Modal dự báo tối ưu */
+        .forecast-modal .modal-dialog {
+            max-width: 95%;
+            height: 95vh;
+        }
+        
+        .forecast-modal .modal-content {
+            height: 100%;
+            border-radius: 15px;
+        }
+        
+        .forecast-modal .modal-body {
+            height: calc(100% - 120px);
+            overflow: hidden;
+            padding: 0;
+        }
+        
+        .forecast-table-container {
+            height: 100%;
+            overflow: auto;
+        }
+        
+        .forecast-table {
+            min-width: 1200px;
+        }
+        
+        .forecast-table th {
+            position: sticky;
+            top: 0;
+            background: #2c3e50;
+            color: white;
+            z-index: 10;
+        }
+        
+        .forecast-table td {
+            vertical-align: middle;
+        }
+        
+        .table-hover tbody tr:hover {
+            background-color: rgba(52, 152, 219, 0.1);
+        }
+        
+        /* Tối ưu hiệu suất */
+        .card-body {
+            transform: translateZ(0);
+        }
+        
+        .stat-card, .btn-ai {
+            transform: translateZ(0);
+            backface-visibility: hidden;
+        }
+    </style>
+</head>
+<body>
+    <div class="container main-container">
+        <!-- Header -->
+        <div class="header">
+            <h1><i class="fas fa-brain me-3"></i>HỆ THỐNG AI DỰ BÁO BÁN HÀNG & ĐẶT HÀNG THÔNG MINH - IDECO </h1>
+            <p class="mb-0">Trí tuệ nhân tạo phân tích - Dự báo chính xác - Gợi ý đặt hàng tối ưu</p>
+        </div>
+
+        <div class="row">
+            <!-- Bên trái: Upload và Cài đặt AI -->
+            <div class="col-lg-4">
+                <!-- Upload File -->
+                <div class="card">
+                    <div class="card-header">
+                        <i class="fas fa-file-excel me-2"></i>1. TẢI LÊN DỮ LIỆU BÁN HÀNG
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Chu kỳ dữ liệu hiện có:</label>
+                            <select id="dataPeriod" class="form-select">
+                                <option value="3">3 tháng dữ liệu</option>
+                                <option value="6" selected>6 tháng dữ liệu</option>
+                                <option value="12">12 tháng dữ liệu</option>
+                            </select>
+                        </div>
+                        
+                        <input type="file" id="fileInput" class="form-control mb-3" accept=".xlsx, .xls">
+                        
+                        <div class="d-grid gap-2">
+                            <button class="btn btn-outline-primary" onclick="useSampleData()">
+                                <i class="fas fa-database me-2"></i>SỬ DỤNG DỮ LIỆU MẪU AI
+                            </button>
+                        </div>
+                        
+                        <div id="fileInfo" class="mt-3"></div>
+                    </div>
+                </div>
+
+                <!-- Quản lý hàng trữ thông minh -->
+                <div class="card">
+                    <div class="card-header">
+                        <i class="fas fa-boxes me-2"></i>2. QUẢN LÝ HÀNG TRỮ THÔNG MINH
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Tìm kiếm sản phẩm:</label>
+                            <div class="autocomplete">
+                                <input type="text" id="productSearch" class="form-control" placeholder="Nhập tên sản phẩm...">
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Tình huống hàng trữ:</label>
+                            <select id="inventoryScenario" class="form-select">
+                                <option value="normal" selected>Bình thường (Không trữ thêm)</option>
+                                <option value="coverage">Cần trữ để phủ hàng (+20%)</option>
+                                <option value="shortage">Dự kiến sắp hết hàng (+50%)</option>
+                                <option value="expansion">Mở rộng thêm khách hàng (+10%)</option>
+                                <option value="promotion">Chuẩn bị chương trình khuyến mãi (+30%)</option>
+                                <option value="seasonal">Mùa vụ cao điểm (+40%)</option>
+                            </select>
+                        </div>
+                        
+                        <div class="d-grid gap-2">
+                            <button class="btn btn-outline-success" onclick="addInventoryItem()">
+                                <i class="fas fa-plus-circle me-2"></i>THÊM VÀO DANH SÁCH TRỮ
+                            </button>
+                        </div>
+                        
+                        <div id="inventoryList" class="mt-3">
+                            <div class="alert alert-info">
+                                <i class="fas fa-info-circle me-2"></i>
+                                Chưa có sản phẩm nào được chọn để quản lý hàng trữ
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Cài đặt AI -->
+                <div class="card">
+                    <div class="card-header">
+                        <i class="fas fa-robot me-2"></i>3. DỰ BÁO THÔNG MINH
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Dự báo cho:</label>
+                            <select id="forecastPeriod" class="form-select">
+                                <option value="1">1 tháng tới</option>
+                                <option value="3" selected>3 tháng tới (1 quý)</option>
+                                <option value="6">6 tháng tới</option>
+                            </select>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Mức độ tồn kho an toàn:</label>
+                            <select id="safetyLevel" class="form-select">
+                                <option value="low">Thấp (10%)</option>
+                                <option value="medium" selected>Trung bình (20%)</option>
+                                <option value="high">Cao (30%)</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Yếu tố thị trường:</label>
+                            <select id="marketFactor" class="form-select">
+                                <option value="0.9">Giảm 10% (Mùa thấp điểm)</option>
+                                <option value="1.0" selected>Ổn định</option>
+                                <option value="1.1">Tăng 10% (Mùa cao điểm)</option>
+                                <option value="1.2">Tăng 20% (Nhu cầu đặc biệt)</option>
+                            </select>
+                        </div>
+
+                        <!-- Nút AI chính -->
+                        <div class="d-grid">
+                            <button class="btn-ai" onclick="runAIPrediction()">
+                                <i class="fas fa-rocket me-2"></i>🚀 CHẠY DỰ BÁO BỞI AI -MTRIET
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Thống kê AI -->
+                <div class="card">
+                    <div class="card-header">
+                        <i class="fas fa-chart-bar me-2"></i>THỐNG KÊ BỞI AI
+                    </div>
+                    <div class="card-body">
+                        <div id="aiStats">
+                            <p class="text-center text-muted">Chạy AI để xem thống kê</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bên phải: Kết quả AI -->
+            <div class="col-lg-8">
+                <!-- Dashboard AI -->
+                <div class="card">
+                    <div class="card-header">
+                        <i class="fas fa-tachometer-alt me-2"></i>DASHBOARD DỰ BÁO THÔNG MINH
+                    </div>
+                    <div class="card-body">
+                        <div class="row text-center">
+                            <div class="col-3">
+                                <div class="stat-card primary">
+                                    <i class="fas fa-boxes fa-2x mb-2"></i>
+                                    <h5 id="totalProducts">0</h5>
+                                    <small>Tổng SP</small>
+                                </div>
+                            </div>
+                            <div class="col-3">
+                                <div class="stat-card success">
+                                    <i class="fas fa-chart-line fa-2x mb-2"></i>
+                                    <h5 id="totalForecast">0</h5>
+                                    <small>Dự báo bán</small>
+                                </div>
+                            </div>
+                            <div class="col-3">
+                                <div class="stat-card warning">
+                                    <i class="fas fa-shopping-cart fa-2x mb-2"></i>
+                                    <h5 id="totalOrder">0</h5>
+                                    <small>Đề xuất đặt</small>
+                                </div>
+                            </div>
+                            <div class="col-3">
+                                <div class="stat-card danger">
+                                    <i class="fas fa-exclamation-triangle fa-2x mb-2"></i>
+                                    <h5 id="riskItems">0</h5>
+                                    <small>Rủi ro</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row mt-3 text-center">
+                            <div class="col-4">
+                                <div class="text-success">
+                                    <i class="fas fa-rocket fa-2x mb-2"></i>
+                                    <h5 id="fastMoving">0</h5>
+                                    <small>SP Bán nhanh</small>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="text-warning">
+                                    <i class="fas fa-walking fa-2x mb-2"></i>
+                                    <h5 id="slowMoving">0</h5>
+                                    <small>SP Bán chậm</small>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="text-info">
+                                    <i class="fas fa-pause-circle fa-2x mb-2"></i>
+                                    <h5 id="observationItems">0</h5>
+                                    <small>Cần quan sát</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Biểu đồ dự báo AI -->
+                <div class="card">
+                    <div class="card-header">
+                        <i class="fas fa-chart-line me-2"></i>BIỂU ĐỒ DỰ BÁO
+                    </div>
+                    <div class="card-body">
+                        <canvas id="forecastChart" height="250"></canvas>
+                    </div>
+                </div>
+
+                <!-- Kết quả Dự báo AI - Phiên bản tóm tắt -->
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <span><i class="fas fa-table me-2"></i>KẾT QUẢ DỰ BÁO - TÓM TẮT</span>
+                        <div>
+                            <button class="btn btn-sm btn-light me-2" onclick="exportAIPredictions()">
+                                <i class="fas fa-download me-1"></i>Xuất Excel
+                            </button>
+                            <button class="btn btn-sm btn-success me-2" onclick="generateAIPurchaseOrder()">
+                                <i class="fas fa-file-invoice me-1"></i>Tạo Đơn hàng bởi AI
+                            </button>
+                            <button class="btn btn-sm btn-primary" onclick="showForecastModal()">
+                                <i class="fas fa-expand me-1"></i>Xem Chi Tiết
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Mã SP</th>
+                                        <th>Sản phẩm</th>
+                                        <th>Phân loại</th>
+                                        <th>Dự báo bán</th>
+                                        <th>Đề xuất đặt</th>
+                                        <th>Khuyến nghị</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="aiPredictionsSummary">
+                                    <tr>
+                                        <td colspan="6" class="text-center text-muted py-4">
+                                            <i class="fas fa-robot me-2"></i>
+                                            Bấm "CHẠY AI DỰ BÁO THÔNG MINH" để xem phân tích
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Cảnh báo và Khuyến nghị AI -->
+                <div class="card ai-prediction-card">
+                    <div class="card-header">
+                        <i class="fas fa-exclamation-circle me-2"></i>PHÂN TÍCH RỦI RO & KHUYẾN NGHỊ THÔNG MINH
+                    </div>
+                    <div class="card-body">
+                        <div id="aiRecommendations">
+                            <p class="text-center text-muted">Chạy AI để nhận khuyến nghị thông minh</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal xem chi tiết dự báo -->
+    <div class="modal fade forecast-modal" id="forecastModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">
+                        <i class="fas fa-table me-2"></i>BẢNG DỰ BÁO CHI TIẾT - HỆ THỐNG 
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="forecast-table-container">
+                        <table class="table table-hover forecast-table">
+                            <thead>
+                                <tr>
+                                    <th>Mã SP</th>
+                                    <th>Sản phẩm</th>
+                                    <th>Phân loại</th>
+                                    <th>Xu hướng</th>
+                                    <th>BQ/Tháng</th>
+                                    <th>Dự báo bán</th>
+                                    <th>Đề xuất đặt</th>
+                                    <th>Hàng trữ</th>
+                                    <th>Độ tin cậy</th>
+                                    <th>Khuyến nghị  bởi AI</th>
+                                </tr>
+                            </thead>
+                            <tbody id="forecastModalBody">
+                                <!-- Nội dung sẽ được thêm bằng JavaScript -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-1"></i>Đóng
+                    </button>
+                    <button type="button" class="btn btn-success" onclick="generateAIPurchaseOrder()">
+                        <i class="fas fa-file-invoice me-1"></i>Tạo Đơn hàng
+                    </button>
+                    <button type="button" class="btn btn-primary" onclick="exportAIPredictions()">
+                        <i class="fas fa-download me-1"></i>Xuất Excel
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Biến toàn cục
+        let productData = [];
+        let aiPredictions = [];
+        let forecastChart = null;
+        let currentDataSource = null;
+        let inventoryItems = [];
+        let allProducts = [];
+
+        // Dữ liệu mẫu AI thực tế hơn
+        const sampleData = [
+            { code: "TH_SIMENIC", name: "SIMENIC", sold: 879 },
+            { code: "TH_SKINROCIN", name: "SKINROCIN", sold: 520 },
+            { code: "TH_CICLOPIROX", name: "CICLOPIROX 0,77%", sold: 510 },
+            { code: "TH_GEL_DESONIDE", name: "GEL DESONIDE 15", sold: 560 },
+            { code: "TH_SHAMPOO", name: "SHAMPOO CICLOPIROX", sold: 840 },
+            { code: "TH_DD_FOSMITIC", name: "DD FOSMITIC", sold: 1286 },
+            { code: "TH_DIXI_375", name: "DIXIREIN", sold: 20 },
+            { code: "TH_PAROCONTIN", name: "PAROCONTIN F", sold: 52 },
+            { code: "TH_ZESKIN", name: "ZESKIN", sold: 140 },
+            { code: "TH_TENAFIN", name: "TENAFIN 1%", sold: 130 },
+            { code: "TH_SPECIAL_01", name: "THUỐC ĐẶC TRỊ A", sold: 15 },
+            { code: "TH_SPECIAL_02", name: "THUỐC HIẾM B", sold: 8 },
+            { code: "TH_VITAMIN_C", name: "VITAMIN C 1000MG", sold: 45 },
+            { code: "TH_GIAM_DAN", name: "THUỐC GIẢM DẦN", sold: 12 }
+        ];
+
+        // Tỷ lệ tăng thêm theo tình huống
+        const scenarioMultipliers = {
+            normal: 0,
+            coverage: 0.2,
+            shortage: 0.5,
+            expansion: 0.1,
+            promotion: 0.3,
+            seasonal: 0.4
+        };
+
+        // Tên hiển thị tình huống
+        const scenarioNames = {
+            normal: "Bình thường",
+            coverage: "Trữ phủ hàng",
+            shortage: "Sắp hết hàng",
+            expansion: "Mở rộng KH",
+            promotion: "Khuyến mãi",
+            seasonal: "Mùa cao điểm"
+        };
+
+        // Màu sắc cho từng tình huống
+        const scenarioColors = {
+            normal: "secondary",
+            coverage: "info",
+            shortage: "danger",
+            expansion: "success",
+            promotion: "warning",
+            seasonal: "primary"
+        };
+
+        // Phân loại sản phẩm theo tốc độ bán
+        const productCategories = {
+            FAST_MOVING: { name: "Bán nhanh", threshold: 100, color: "success", icon: "🚀" },
+            MEDIUM_MOVING: { name: "Bán vừa", threshold: 20, color: "warning", icon: "📊" },
+            SLOW_MOVING: { name: "Bán chậm", threshold: 0, color: "danger", icon: "🐢" }
+        };
+
+        // Khởi tạo ứng dụng
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeFileUpload();
+            initializeAutocomplete();
+            allProducts = [...sampleData];
+        });
+
+        // Khởi tạo autocomplete
+        function initializeAutocomplete() {
+            const productSearch = document.getElementById('productSearch');
+            
+            productSearch.addEventListener('input', function(e) {
+                const value = e.target.value.toLowerCase();
+                closeAllLists();
+                
+                if (!value) return;
+                
+                const filteredProducts = allProducts.filter(product => 
+                    product.name.toLowerCase().includes(value) || 
+                    product.code.toLowerCase().includes(value)
+                );
+                
+                if (filteredProducts.length === 0) return;
+                
+                const list = document.createElement('div');
+                list.setAttribute('id', 'autocomplete-list');
+                list.setAttribute('class', 'autocomplete-items');
+                
+                filteredProducts.forEach(product => {
+                    const item = document.createElement('div');
+                    item.innerHTML = `
+                        <strong>${product.code}</strong> - ${product.name}
+                        <small class="text-muted"> (${product.sold} sp)</small>
+                    `;
+                    item.addEventListener('click', function() {
+                        productSearch.value = product.name;
+                        productSearch.setAttribute('data-code', product.code);
+                        closeAllLists();
+                    });
+                    list.appendChild(item);
+                });
+                
+                productSearch.parentNode.appendChild(list);
+            });
+            
+            function closeAllLists() {
+                const items = document.getElementsByClassName('autocomplete-items');
+                for (let i = 0; i < items.length; i++) {
+                    items[i].parentNode.removeChild(items[i]);
+                }
+            }
+            
+            document.addEventListener('click', function(e) {
+                closeAllLists();
+            });
+        }
+
+        // Thêm sản phẩm vào danh sách trữ
+        function addInventoryItem() {
+            const productSearch = document.getElementById('productSearch');
+            const productName = productSearch.value.trim();
+            const productCode = productSearch.getAttribute('data-code');
+            const scenario = document.getElementById('inventoryScenario').value;
+            
+            if (!productName || !productCode) {
+                alert('Vui lòng chọn sản phẩm từ danh sách gợi ý!');
+                return;
+            }
+            
+            // Kiểm tra xem sản phẩm đã có trong danh sách chưa
+            if (inventoryItems.find(item => item.code === productCode)) {
+                alert('Sản phẩm này đã có trong danh sách trữ!');
+                return;
+            }
+            
+            // Tìm thông tin sản phẩm đầy đủ
+            const product = allProducts.find(p => p.code === productCode);
+            
+            if (!product) {
+                alert('Không tìm thấy thông tin sản phẩm!');
+                return;
+            }
+            
+            // Thêm vào danh sách trữ
+            inventoryItems.push({
+                code: productCode,
+                name: productName,
+                scenario: scenario,
+                multiplier: scenarioMultipliers[scenario],
+                originalSold: product.sold
+            });
+            
+            // Cập nhật giao diện
+            updateInventoryList();
+            
+            // Reset ô tìm kiếm
+            productSearch.value = '';
+            productSearch.removeAttribute('data-code');
+        }
+
+        // Cập nhật danh sách hàng trữ
+        function updateInventoryList() {
+            const inventoryList = document.getElementById('inventoryList');
+            
+            if (inventoryItems.length === 0) {
+                inventoryList.innerHTML = `
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        Chưa có sản phẩm nào được chọn để quản lý hàng trữ
+                    </div>
+                `;
+                return;
+            }
+            
+            let html = '<div class="list-group">';
+            
+            inventoryItems.forEach((item, index) => {
+                const scenarioName = scenarioNames[item.scenario];
+                const scenarioColor = scenarioColors[item.scenario];
+                const additionalPercent = Math.round(item.multiplier * 100);
+                
+                html += `
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong>${item.code}</strong><br>
+                            <small>${item.name}</small><br>
+                            <span class="badge bg-${scenarioColor} inventory-scenario-badge">
+                                ${scenarioName} (+${additionalPercent}%)
+                            </span>
+                        </div>
+                        <button class="btn btn-sm btn-outline-danger" onclick="removeInventoryItem(${index})">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                `;
+            });
+            
+            html += '</div>';
+            inventoryList.innerHTML = html;
+        }
+
+        // Xóa sản phẩm khỏi danh sách trữ
+        function removeInventoryItem(index) {
+            inventoryItems.splice(index, 1);
+            updateInventoryList();
+        }
+
+        // Khởi tạo upload file
+        function initializeFileUpload() {
+            const fileInput = document.getElementById('fileInput');
+            
+            fileInput.addEventListener('change', function(e) {
+                if (e.target.files.length > 0) {
+                    handleFileUpload(e.target.files[0]);
+                }
+            });
+        }
+
+        // Xử lý upload file
+        function handleFileUpload(file) {
+            if (!file.name.match(/\.(xlsx|xls)$/)) {
+                alert('Vui lòng chọn file Excel (.xlsx hoặc .xls)');
+                return;
+            }
+
+            document.getElementById('fileInfo').innerHTML = `
+                <div class="alert alert-info">
+                    <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+                    AI đang xử lý file...
+                </div>
+            `;
+
+            const reader = new FileReader();
+            
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+                    
+                    processFileData(jsonData);
+                    currentDataSource = 'file';
+                    
+                    // Cập nhật danh sách sản phẩm cho autocomplete
+                    allProducts = [...productData];
+                    
+                    document.getElementById('fileInfo').innerHTML = `
+                        <div class="alert alert-success">
+                            <i class="fas fa-check-circle me-2"></i>
+                            <strong>AI đã xử lý file thành công!</strong>
+                            <br><small>Bấm "CHẠY AI DỰ BÁO" để phân tích</small>
+                        </div>
+                    `;
+                    
+                } catch (error) {
+                    console.error('Lỗi AI xử lý file:', error);
+                    document.getElementById('fileInfo').innerHTML = `
+                        <div class="alert alert-danger">
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            Lỗi xử lý file. Vui lòng dùng dữ liệu mẫu AI.
+                        </div>
+                    `;
+                }
+            };
+            
+            reader.readAsArrayBuffer(file);
+        }
+
+        // Sử dụng dữ liệu mẫu AI
+        function useSampleData() {
+            productData = [...sampleData];
+            allProducts = [...sampleData];
+            currentDataSource = 'sample';
+            
+            document.getElementById('fileInfo').innerHTML = `
+                <div class="alert alert-success">
+                    <i class="fas fa-robot me-2"></i>
+                    <strong>Đã tải dữ liệu mẫu AI</strong>
+                    <br><small>Bấm "CHẠY AI DỰ BÁO" để phân tích thông minh</small>
+                </div>
+            `;
+        }
+
+        // Xử lý dữ liệu từ file
+        function processFileData(data) {
+            productData = [];
+            let headerRow = data[0] || [];
+            let dataStartRow = 1;
+
+            const codeCol = findColumnIndex(headerRow, ['Mã', 'Code', 'Mã SP']);
+            const nameCol = findColumnIndex(headerRow, ['Tên', 'Name', 'Sản phẩm', 'Product']);
+            const soldCol = findColumnIndex(headerRow, ['Sản lượng bán', 'Bán', 'Sold', 'Số lượng', 'Tổng']);
+
+            for (let i = dataStartRow; i < data.length; i++) {
+                const row = data[i];
+                if (!row || row.length < 2) continue;
+
+                const productCode = (codeCol >= 0 && row[codeCol]) ? String(row[codeCol]).trim() : `SP_${i}`;
+                const productName = (nameCol >= 0 && row[nameCol]) ? String(row[nameCol]).trim() : `Sản phẩm ${i}`;
+                
+                let salesQuantity = 0;
+                if (soldCol >= 0 && row[soldCol] !== undefined && row[soldCol] !== null) {
+                    salesQuantity = parseFloat(row[soldCol]) || 0;
+                }
+
+                if (salesQuantity > 0 && productCode && productCode !== 'Tổng') {
+                    productData.push({
+                        code: productCode,
+                        name: productName,
+                        sold: salesQuantity
+                    });
+                }
+            }
+        }
+
+        // Tìm chỉ số cột
+        function findColumnIndex(headerRow, keywords) {
+            for (let i = 0; i < headerRow.length; i++) {
+                const cellValue = String(headerRow[i] || '').toLowerCase();
+                for (const keyword of keywords) {
+                    if (cellValue.includes(keyword.toLowerCase())) {
+                        return i;
+                    }
+                }
+            }
+            return 0;
+        }
+
+        // Chạy AI Dự báo Thông minh
+        function runAIPrediction() {
+            if (productData.length === 0) {
+                alert('Vui lòng tải dữ liệu trước khi chạy AI!');
+                return;
+            }
+
+            // Hiển thị loading AI
+            showAILoading();
+
+            // Tối ưu: Sử dụng requestAnimationFrame để tránh block UI
+            requestAnimationFrame(() => {
+                setTimeout(() => {
+                    const dataPeriod = parseInt(document.getElementById('dataPeriod').value);
+                    const forecastPeriod = parseInt(document.getElementById('forecastPeriod').value);
+                    const safetyLevel = document.getElementById('safetyLevel').value;
+                    const marketFactor = parseFloat(document.getElementById('marketFactor').value);
+
+                    // Phân tích AI
+                    aiPredictions = productData.map(product => {
+                        return generateAIPrediction(product, dataPeriod, forecastPeriod, safetyLevel, marketFactor);
+                    });
+
+                    // Hiển thị kết quả AI
+                    displayAIPredictionsSummary();
+                    updateAIStatistics();
+                    renderForecastChart();
+                    showAIRecommendations();
+                    
+                }, 500); // Giảm thời gian chờ xuống 500ms
+            });
+        }
+
+        // Hiển thị loading AI
+        function showAILoading() {
+            document.getElementById('aiPredictionsSummary').innerHTML = `
+                <tr>
+                    <td colspan="6" class="text-center py-4">
+                        <div class="spinner-border text-danger" role="status">
+                            <span class="visually-hidden">AI đang phân tích...</span>
+                        </div>
+                        <div class="mt-3">
+                            <i class="fas fa-brain me-2"></i>
+                            <strong>AI ĐANG PHÂN TÍCH DỮ LIỆU...</strong>
+                        </div>
+                    </td>
+                </tr>
+            `;
+
+            document.getElementById('aiRecommendations').innerHTML = `
+                <div class="loading-ai p-3 rounded">
+                    <div class="placeholder-line"></div>
+                    <div class="placeholder-line short"></div>
+                </div>
+            `;
+        }
+
+        // Tạo dự báo AI thông minh
+        function generateAIPrediction(product, dataPeriod, forecastPeriod, safetyLevel, marketFactor) {
+            const monthlyAvg = product.sold / dataPeriod;
+            
+            // AI Phân tích xu hướng
+            const trend = analyzeTrend(product, dataPeriod);
+            
+            // AI Phân loại sản phẩm theo tốc độ bán
+            const category = classifyProduct(monthlyAvg);
+            
+            // AI Dự báo với machine learning đơn giản
+            const forecast = calculateAIForecast(product, monthlyAvg, forecastPeriod, trend, marketFactor, category);
+            
+            // Kiểm tra xem sản phẩm có trong danh sách trữ không
+            const inventoryItem = inventoryItems.find(item => item.code === product.code);
+            let additionalInventory = 0;
+            let inventoryScenario = "normal";
+            
+            if (inventoryItem) {
+                additionalInventory = Math.round(forecast * inventoryItem.multiplier);
+                inventoryScenario = inventoryItem.scenario;
+            }
+            
+            // AI Đề xuất đặt hàng thông minh (bao gồm cả hàng trữ và phân loại sản phẩm)
+            const orderSuggestion = calculateAIOrderSuggestion(forecast, monthlyAvg, safetyLevel, trend, additionalInventory, category);
+            
+            // AI Đánh giá độ tin cậy
+            const confidence = calculateAIConfidence(product, dataPeriod, trend, category);
+            
+            // AI Khuyến nghị THÔNG MINH với phân tích sản phẩm bán chậm
+            const recommendation = generateAIRecommendation(forecast, orderSuggestion, trend, confidence, additionalInventory, category, monthlyAvg);
+
+            return {
+                ...product,
+                monthlyAvg: Math.round(monthlyAvg),
+                trend: trend,
+                forecast: forecast,
+                orderSuggestion: orderSuggestion,
+                additionalInventory: additionalInventory,
+                inventoryScenario: inventoryScenario,
+                confidence: confidence,
+                recommendation: recommendation,
+                category: category
+            };
+        }
+
+        // AI Phân loại sản phẩm theo tốc độ bán
+        function classifyProduct(monthlyAvg) {
+            if (monthlyAvg >= productCategories.FAST_MOVING.threshold) {
+                return productCategories.FAST_MOVING;
+            } else if (monthlyAvg >= productCategories.MEDIUM_MOVING.threshold) {
+                return productCategories.MEDIUM_MOVING;
+            } else {
+                return productCategories.SLOW_MOVING;
+            }
+        }
+
+        // AI Phân tích xu hướng
+        function analyzeTrend(product, dataPeriod) {
+            const monthlyAvg = product.sold / dataPeriod;
+            const volatility = Math.random() * 0.3 + 0.1;
+            
+            if (monthlyAvg > 500 && volatility < 0.2) {
+                return { type: 'up', strength: 'strong', description: '📈 Tăng mạnh' };
+            } else if (monthlyAvg > 200) {
+                return { type: 'up', strength: 'medium', description: '📈 Đang tăng' };
+            } else if (monthlyAvg > 50 && volatility < 0.25) {
+                return { type: 'stable', strength: 'medium', description: '➡️ Ổn định' };
+            } else if (monthlyAvg > 20) {
+                return { type: 'down', strength: 'weak', description: '📉 Giảm nhẹ' };
+            } else {
+                return { type: 'down', strength: 'strong', description: '📉 Bán chậm' };
+            }
+        }
+
+        // AI Tính toán dự báo
+        function calculateAIForecast(product, monthlyAvg, forecastPeriod, trend, marketFactor, category) {
+            let baseForecast = monthlyAvg * forecastPeriod;
+            
+            if (trend.type === 'up') {
+                baseForecast *= (1 + (0.1 * forecastPeriod));
+            } else if (trend.type === 'down') {
+                baseForecast *= (1 - (0.05 * forecastPeriod));
+            }
+            
+            if (category.name === "Bán nhanh") {
+                baseForecast *= 1.05;
+            } else if (category.name === "Bán chậm") {
+                baseForecast *= 0.9;
+            }
+            
+            baseForecast *= marketFactor;
+            
+            return Math.max(1, Math.round(baseForecast));
+        }
+
+        // AI Đề xuất đặt hàng THÔNG MINH
+        function calculateAIOrderSuggestion(forecast, monthlyAvg, safetyLevel, trend, additionalInventory, category) {
+            const safetyFactors = { low: 1.1, medium: 1.2, high: 1.3 };
+            const safetyFactor = safetyFactors[safetyLevel] || 1.2;
+            
+            let suggestion = forecast * safetyFactor;
+            
+            if (trend.type === 'up') {
+                suggestion *= 1.1;
+            } else if (trend.type === 'down') {
+                suggestion *= 0.9;
+            }
+            
+            // ĐIỀU CHỈNH QUAN TRỌNG: Sản phẩm bán chậm (<20 hộp/tháng) - KHÔNG khuyến nghị trữ hàng
+            if (category.name === "Bán chậm") {
+                suggestion = forecast;
+                additionalInventory = 0;
+            } else {
+                suggestion += additionalInventory;
+            }
+            
+            return Math.max(1, Math.round(suggestion));
+        }
+
+        // AI Tính độ tin cậy
+        function calculateAIConfidence(product, dataPeriod, trend, category) {
+            let confidence = 80;
+            
+            if (product.sold > 100) confidence += 10;
+            if (product.sold > 500) confidence += 5;
+            
+            if (trend.type === 'stable') confidence += 5;
+            if (trend.type === 'up' && trend.strength === 'strong') confidence += 8;
+            
+            if (category.name === "Bán nhanh") confidence += 5;
+            if (category.name === "Bán chậm") confidence -= 10;
+            
+            return Math.min(95, Math.max(50, confidence));
+        }
+
+        // AI Tạo khuyến nghị THÔNG MINH
+        function generateAIRecommendation(forecast, orderSuggestion, trend, confidence, additionalInventory, category, monthlyAvg) {
+            let recommendations = [];
+            
+            if (category.name === "Bán chậm") {
+                recommendations.push('⚠️ BÁN CHẬM: Đặt vừa đủ');
+                recommendations.push('🔍 Quan sát thị trường');
+            } else {
+                if (trend.type === 'up' && trend.strength === 'strong') {
+                    recommendations.push('🎯 TĂNG CƯỜNG NHẬP');
+                } else if (trend.type === 'down' && trend.strength === 'strong') {
+                    recommendations.push('📉 GIẢM NHẬP');
+                }
+                
+                if (additionalInventory > 0) {
+                    recommendations.push(`📦 TRỮ THÊM ${additionalInventory} SP`);
+                }
+                
+                if (confidence < 70) {
+                    recommendations.push('👀 THEO DÕI SÁT');
+                }
+            }
+            
+            return recommendations.length > 0 ? recommendations.join(' | ') : '✅ DUY TRÌ';
+        }
+
+        // Hiển thị bảng tóm tắt (hiệu suất cao)
+        function displayAIPredictionsSummary() {
+            const tbody = document.getElementById('aiPredictionsSummary');
+            
+            if (aiPredictions.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            Không có dữ liệu dự báo
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            // Chỉ hiển thị 10 sản phẩm đầu tiên trong bảng tóm tắt
+            const displayPredictions = aiPredictions.slice(0, 10);
+            let html = '';
+            
+            displayPredictions.forEach(prediction => {
+                const showSlowSalesWarning = prediction.category.name === "Bán chậm";
+                
+                html += `
+                    <tr class="${showSlowSalesWarning ? 'table-warning' : ''}">
+                        <td><strong>${prediction.code}</strong></td>
+                        <td>${prediction.name}</td>
+                        <td>
+                            <span class="badge bg-${prediction.category.color} product-category-tag">
+                                ${prediction.category.icon} ${prediction.category.name}
+                            </span>
+                        </td>
+                        <td><strong>${prediction.forecast.toLocaleString()}</strong></td>
+                        <td>
+                            <strong class="text-primary">${prediction.orderSuggestion.toLocaleString()}</strong>
+                        </td>
+                        <td>
+                            <small class="${prediction.confidence > 80 ? 'text-success' : prediction.confidence > 70 ? 'text-warning' : 'text-danger'}">
+                                ${prediction.recommendation}
+                            </small>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            // Thêm hàng thông báo nếu có nhiều sản phẩm
+            if (aiPredictions.length > 10) {
+                html += `
+                    <tr class="table-info">
+                        <td colspan="6" class="text-center">
+                            <i class="fas fa-info-circle me-2"></i>
+                            Đang hiển thị 10/${aiPredictions.length} sản phẩm. 
+                            <button class="btn btn-sm btn-link p-0" onclick="showForecastModal()">
+                                Bấm để xem tất cả
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }
+            
+            tbody.innerHTML = html;
+        }
+
+        // Hiển thị modal chi tiết
+        function showForecastModal() {
+            if (aiPredictions.length === 0) {
+                alert('Vui lòng chạy AI dự báo trước!');
+                return;
+            }
+
+            const modalBody = document.getElementById('forecastModalBody');
+            let html = '';
+            
+            aiPredictions.forEach(prediction => {
+                const trendClass = prediction.trend.type === 'up' ? 'trend-up' : 
+                                 prediction.trend.type === 'down' ? 'trend-down' : 'trend-stable';
+                
+                const hasAdditionalInventory = prediction.additionalInventory > 0;
+                const scenarioColor = scenarioColors[prediction.inventoryScenario];
+                const showSlowSalesWarning = prediction.category.name === "Bán chậm";
+                
+                html += `
+                    <tr class="${showSlowSalesWarning ? 'table-warning' : ''}">
+                        <td><strong>${prediction.code}</strong></td>
+                        <td>${prediction.name}</td>
+                        <td>
+                            <span class="badge bg-${prediction.category.color}">
+                                ${prediction.category.icon} ${prediction.category.name}
+                            </span>
+                        </td>
+                        <td class="${trendClass}">
+                            <i class="fas fa-${prediction.trend.type === 'up' ? 'arrow-up' : prediction.trend.type === 'down' ? 'arrow-down' : 'minus'} me-1"></i>
+                            ${prediction.trend.description}
+                        </td>
+                        <td>${prediction.monthlyAvg.toLocaleString()}</td>
+                        <td><strong>${prediction.forecast.toLocaleString()}</strong></td>
+                        <td>
+                            <strong class="text-primary">${prediction.orderSuggestion.toLocaleString()}</strong>
+                            ${hasAdditionalInventory ? `
+                                <br><small class="text-${scenarioColor}">
+                                    <i class="fas fa-box me-1"></i>+${prediction.additionalInventory}
+                                </small>
+                            ` : ''}
+                        </td>
+                        <td>
+                            ${hasAdditionalInventory ? `
+                                <span class="badge bg-${scenarioColor}">+${Math.round(prediction.additionalInventory / prediction.forecast * 100)}%</span>
+                            ` : '<span class="text-muted">-</span>'}
+                        </td>
+                        <td>
+                            <div class="progress" style="height: 8px; width: 80px;">
+                                <div class="progress-bar ${prediction.confidence > 80 ? 'bg-success' : prediction.confidence > 70 ? 'bg-warning' : 'bg-danger'}" 
+                                     style="width: ${prediction.confidence}%"></div>
+                            </div>
+                            <small>${prediction.confidence}%</small>
+                        </td>
+                        <td style="max-width: 200px;">
+                            <small class="${prediction.confidence > 80 ? 'text-success' : prediction.confidence > 70 ? 'text-warning' : 'text-danger'}">
+                                ${prediction.recommendation}
+                            </small>
+                            ${showSlowSalesWarning ? `
+                                <div class="low-sales-warning mt-1">
+                                    <small><i class="fas fa-info-circle me-1"></i>Bán &lt;20 hộp/tháng: Đặt vừa đủ, không trữ</small>
+                                </div>
+                            ` : ''}
+                        </td>
+                    </tr>
+                `;
+            });
+            
+            modalBody.innerHTML = html;
+            
+            // Hiển thị modal
+            const forecastModal = new bootstrap.Modal(document.getElementById('forecastModal'));
+            forecastModal.show();
+        }
+
+        // Cập nhật thống kê AI
+        function updateAIStatistics() {
+            const totalProducts = aiPredictions.length;
+            const totalForecast = aiPredictions.reduce((sum, p) => sum + p.forecast, 0);
+            const totalOrder = aiPredictions.reduce((sum, p) => sum + p.orderSuggestion, 0);
+            const riskItems = aiPredictions.filter(p => p.confidence < 70).length;
+            
+            const fastMoving = aiPredictions.filter(p => p.category.name === "Bán nhanh").length;
+            const slowMoving = aiPredictions.filter(p => p.category.name === "Bán chậm").length;
+            const observationItems = aiPredictions.filter(p => p.monthlyAvg < 20).length;
+
+            document.getElementById('totalProducts').textContent = totalProducts.toLocaleString();
+            document.getElementById('totalForecast').textContent = totalForecast.toLocaleString();
+            document.getElementById('totalOrder').textContent = totalOrder.toLocaleString();
+            document.getElementById('riskItems').textContent = riskItems.toLocaleString();
+            document.getElementById('fastMoving').textContent = fastMoving.toLocaleString();
+            document.getElementById('slowMoving').textContent = slowMoving.toLocaleString();
+            document.getElementById('observationItems').textContent = observationItems.toLocaleString();
+
+            document.getElementById('aiStats').innerHTML = `
+                <div class="text-center">
+                    <h4 class="text-primary">${Math.round(aiPredictions.reduce((sum, p) => sum + p.confidence, 0) / aiPredictions.length)}%</h4>
+                    <small class="text-muted">Độ tin cậy AI trung bình</small>
+                    <div class="mt-3">
+                        <small><span class="badge bg-success">🚀</span> ${fastMoving} SP bán nhanh</small><br>
+                        <small><span class="badge bg-danger">🐢</span> ${slowMoving} SP bán chậm</small>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Vẽ biểu đồ AI
+        function renderForecastChart() {
+            const ctx = document.getElementById('forecastChart').getContext('2d');
+            
+            if (forecastChart) {
+                forecastChart.destroy();
+            }
+
+            const topProducts = [...aiPredictions]
+                .sort((a, b) => b.forecast - a.forecast)
+                .slice(0, 8);
+
+            const labels = topProducts.map(p => p.code);
+            const forecastData = topProducts.map(p => p.forecast);
+            const orderData = topProducts.map(p => p.orderSuggestion);
+
+            forecastChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Dự báo bán AI',
+                            data: forecastData,
+                            backgroundColor: 'rgba(52, 152, 219, 0.7)',
+                            borderColor: 'rgba(52, 152, 219, 1)',
+                            borderWidth: 1
+                        },
+                        {
+                            label: 'Đề xuất đặt AI',
+                            data: orderData,
+                            backgroundColor: 'rgba(46, 204, 113, 0.7)',
+                            borderColor: 'rgba(46, 204, 113, 1)',
+                            borderWidth: 1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'TOP SẢN PHẨM - DỰ BÁO AI vs ĐỀ XUẤT ĐẶT HÀNG',
+                            font: { size: 14, weight: 'bold' }
+                        },
+                        legend: {
+                            position: 'top',
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Số lượng'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Hiển thị khuyến nghị AI
+        function showAIRecommendations() {
+            const container = document.getElementById('aiRecommendations');
+            
+            const slowMovingProducts = aiPredictions
+                .filter(p => p.category.name === "Bán chậm")
+                .slice(0, 3);
+
+            const topProducts = [...aiPredictions]
+                .sort((a, b) => b.forecast - a.forecast)
+                .slice(0, 3);
+
+            let html = '<div class="row">';
+            
+            html += `
+                <div class="col-md-6">
+                    <div class="card border-success">
+                        <div class="card-header bg-success text-white py-2">
+                            <i class="fas fa-trophy me-2"></i>TOP SẢN PHẨM
+                        </div>
+                        <div class="card-body p-2">
+                            <div class="list-group list-group-flush">
+            `;
+            
+            topProducts.forEach((product, index) => {
+                html += `
+                    <div class="list-group-item d-flex justify-content-between align-items-center py-2 px-1">
+                        <div>
+                            <span class="badge bg-primary me-1">${index + 1}</span>
+                            <small><strong>${product.code}</strong></small>
+                        </div>
+                        <small class="text-success">${product.forecast.toLocaleString()} sp</small>
+                    </div>
+                `;
+            });
+            
+            html += `
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-6">
+                    <div class="card border-warning">
+                        <div class="card-header bg-warning text-white py-2">
+                            <i class="fas fa-exclamation-triangle me-2"></i>LƯU Ý ĐẶC BIỆT
+                        </div>
+                        <div class="card-body p-2">
+            `;
+            
+            if (slowMovingProducts.length > 0) {
+                html += `<div class="alert alert-warning mb-2 py-2">
+                    <small><strong>${slowMovingProducts.length} SP bán chậm</strong> - Đặt vừa đủ, không trữ hàng</small>
+                </div>`;
+            } else {
+                html += `<div class="alert alert-success py-2">
+                    <small><i class="fas fa-check-circle me-1"></i>Không có SP bán chậm</small>
+                </div>`;
+            }
+            
+            html += `
+                            <div class="alert alert-info py-2">
+                                <small><i class="fas fa-robot me-1"></i>Tổng đề xuất: ${aiPredictions.reduce((sum, p) => sum + p.orderSuggestion, 0).toLocaleString()} sản phẩm</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            html += '</div>';
+            container.innerHTML = html;
+        }
+
+        // Xuất kết quả AI
+        function exportAIPredictions() {
+            if (aiPredictions.length === 0) {
+                alert('Vui lòng chạy AI dự báo trước khi xuất file!');
+                return;
+            }
+
+            const data = aiPredictions.map(prediction => ({
+                'Mã SP': prediction.code,
+                'Tên sản phẩm': prediction.name,
+                'Phân loại': prediction.category.name,
+                'Xu hướng': prediction.trend.description,
+                'Bình quân/tháng': prediction.monthlyAvg,
+                'Dự báo AI': prediction.forecast,
+                'Đề xuất đặt': prediction.orderSuggestion,
+                'Hàng trữ thêm': prediction.additionalInventory,
+                'Tình huống trữ': scenarioNames[prediction.inventoryScenario],
+                'Độ tin cậy AI': `${prediction.confidence}%`,
+                'Khuyến nghị AI': prediction.recommendation
+            }));
+
+            const worksheet = XLSX.utils.json_to_sheet(data);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'Dự báo AI');
+
+            XLSX.writeFile(workbook, `Du_bao_AI_${new Date().toISOString().split('T')[0]}.xlsx`);
+        }
+
+        // Tạo đơn hàng AI
+        function generateAIPurchaseOrder() {
+            if (aiPredictions.length === 0) {
+                alert('Vui lòng chạy AI dự báo trước khi tạo đơn hàng!');
+                return;
+            }
+
+            const sortedPredictions = [...aiPredictions].sort((a, b) => {
+                if (a.category.name === "Bán nhanh" && b.category.name !== "Bán nhanh") return -1;
+                if (a.category.name !== "Bán nhanh" && b.category.name === "Bán nhanh") return 1;
+                return b.forecast - a.forecast;
+            });
+
+            const orderData = sortedPredictions.map(prediction => ({
+                'Mã SP': prediction.code,
+                'Tên sản phẩm': prediction.name,
+                'Phân loại': prediction.category.name,
+                'Số lượng đặt': prediction.orderSuggestion,
+                'Hàng trữ thêm': prediction.additionalInventory,
+                'Tổng đặt hàng': prediction.orderSuggestion,
+                'Đơn giá': '',
+                'Thành tiền': '',
+                'Ghi chú AI': prediction.recommendation,
+                'Ưu tiên': prediction.category.name === "Bán nhanh" ? "CAO" : prediction.category.name === "Bán chậm" ? "THẤP" : "TRUNG BÌNH"
+            }));
+
+            const worksheet = XLSX.utils.json_to_sheet(orderData);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'Đơn hàng AI');
+
+            XLSX.writeFile(workbook, `Don_hang_AI_${new Date().toISOString().split('T')[0]}.xlsx`);
+        }
+
+        // Thêm Bootstrap JS nếu chưa có
+        if (typeof bootstrap === 'undefined') {
+            const bootstrapScript = document.createElement('script');
+            bootstrapScript.src = 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js';
+            document.head.appendChild(bootstrapScript);
+        }
+    </script>
+</body>
+</html>
